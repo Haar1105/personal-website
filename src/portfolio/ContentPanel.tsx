@@ -42,7 +42,7 @@ function Projects() {
       <button className="button secondary" type="button" onClick={() => setSelection(null)}>返回项目列表</button>
       <div className="project-detail-grid">
         <div><h2>{selection.title}</h2><p>{selection.summary}</p><h3>我的贡献</h3><p>{selection.result}</p></div>
-        <img src={selection.image} alt={selection.alt} />
+        <img src={selection.image} alt={selection.alt} decoding="async" />
       </div>
     </div>
   );
@@ -56,7 +56,7 @@ function Projects() {
       <div className="project-list">
         {projects.filter(project => category === '全部' || project.category === category).map(project => (
           <button key={project.title} className="project-card" type="button" onClick={() => setSelection(project)}>
-            <img src={project.image} alt={project.alt} /><span>{project.category}</span><strong>{project.title}</strong>
+            <img src={project.image} alt={project.alt} loading="lazy" decoding="async" /><span>{project.category}</span><strong>{project.title}</strong>
           </button>
         ))}
       </div>
@@ -90,12 +90,12 @@ function Daily() {
       <div className="journal-list">
         {journal.map((entry, index) => (
           <button key={entry.title} type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}>
-            <img src={entry.image} alt="" /><span>{entry.title}</span>
+            <img src={entry.thumbnail} alt="" loading="lazy" decoding="async" /><span>{entry.title}</span>
           </button>
         ))}
       </div>
       <figure className="journal-figure">
-        <img src={item.image} alt={item.alt} />
+        <img src={item.image} alt={item.alt} decoding="async" />
         <figcaption><span aria-live="polite">{item.title}</span><div className="choices">
           <button className="button secondary" type="button" onClick={() => move(-1)}>上一张</button>
           <button className="button secondary" type="button" onClick={() => move(1)}>下一张</button>

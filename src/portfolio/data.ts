@@ -3,7 +3,8 @@ import curves from '../assets/project-curves.png';
 import arch from '../assets/project-arch.png';
 import studio from '../assets/studio-detail.png';
 import piano from '../assets/piano-detail.png';
-import room from '../assets/room.png';
+import room from '../assets/room-960.png';
+import roomThumb from '../assets/room-thumb.png';
 
 export const projects = [
   { title: '项目示例 A', category: '个人项目', image: building, alt: '暖色灯光下的现代住宅', summary: '项目简介待补充。', result: '个人贡献与成果待补充。' },
@@ -18,7 +19,7 @@ export const experiences = [
 ];
 
 export const journal = [
-  { title: '工作室一角', image: studio, alt: '暖色灯带下的双屏工作台' },
-  { title: '琴键上的光', image: piano, alt: '房间左侧的黑色电钢琴' },
-  { title: '房间的夜晚', image: room, alt: '开着暖灯的房间全景' },
+  { title: '工作室一角', image: studio, thumbnail: studio, alt: '暖色灯带下的双屏工作台' },
+  { title: '琴键上的光', image: piano, thumbnail: piano, alt: '房间左侧的黑色电钢琴' },
+  { title: '房间的夜晚', image: room, thumbnail: roomThumb, alt: '开着暖灯的房间全景' },
 ];

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { ContentPanel, type Section } from '../portfolio/ContentPanel';
-import room from '../assets/room.png';
+import roomAmbient from '../assets/room-ambient.png';
+import { SceneImage } from './SceneImage';
 
 const objects = [
   { id: 'projects', name: '项目作品', left: 7, top: 14, width: 41, height: 41, dotX: 49, dotY: 52 },
@@ -14,9 +15,9 @@ export function Room({ active }: { active: boolean }) {
   const [section, setSection] = useState<Section | null>(null);
   return (
     <main className="scene room" aria-label="Haar 的房间" inert={!active} aria-hidden={!active || undefined}
-      style={{ '--scene-image': `url(${room})` } as CSSProperties}>
+      style={{ '--scene-image': `url(${roomAmbient})` } as CSSProperties}>
       <div className="scene-plane room-plane">
-        <img className="scene-image" src={room} alt="" />
+        <SceneImage name="room" />
         {objects.map(object => (
           <button type="button" className={`object object-${object.id}`} aria-label={object.name} key={object.id}
             onClick={() => setSection(object.id)} style={{ left: `${object.left}%`, top: `${object.top}%`,
