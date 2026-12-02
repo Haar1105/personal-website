@@ -1,6 +1,9 @@
 node_modules/
 dist/
-.DS_Store
-.sites-runtime/
+test-results/
+playwright-report/
+.env
+.env.*.local
 *.log
-preview-local.html
+.DS_Store
+Thumbs.db

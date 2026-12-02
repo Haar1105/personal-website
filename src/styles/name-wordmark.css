@@ -1,0 +1,20 @@
+#home .signature-heading {
+  max-width: min(720px, 58vw);
+  margin: 0 0 26px;
+  line-height: 0;
+}
+.name-wordmark {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 2px 12px #0002);
+}
+@media (max-width: 900px) {
+  #home .signature-heading { max-width: min(640px, 74vw); }
+}
+@media (max-width: 600px) {
+  #home .signature-heading { max-width: 100%; margin-bottom: 26px; }
+}
+@media (max-height: 650px) and (min-width: 601px) {
+  #home .signature-heading { max-width: 420px; margin-bottom: 18px; }
+}

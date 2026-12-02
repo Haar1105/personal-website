@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  base: './',
   plugins: [react()],
+  // Relative assets work at both username.github.io/ and username.github.io/repository/.
+  base: './',
+  server: { port: 5173, strictPort: true },
+  preview: { port: 4173, strictPort: true },
 });

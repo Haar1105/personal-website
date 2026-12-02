@@ -1,0 +1,23 @@
+/* Shared preview layout for the four Experience / Campus detail pages. */
+.experience-layout .detail-main{max-width:1392px;padding:32px 72px 56px}
+.experience-layout .detail-kicker{font-size:27px;margin-bottom:22px}
+.experience-layout .detail-kicker span{width:110px}
+.experience-layout .detail-hero{padding-bottom:35px;border-bottom:1px solid #ffffff50}
+.experience-layout .detail-hero h1{font-size:100px;line-height:1.04;max-width:1000px;margin-bottom:27px;text-wrap:balance}
+.experience-layout .detail-role{display:inline-block;font-size:23px;line-height:1.6;margin:0 25px 18px 0}
+.experience-layout .detail-period{display:inline-block;font-size:26px;line-height:1.6;margin:0 0 18px;color:#e2e5e9}
+.experience-layout .detail-intro{font-size:21px;line-height:1.9;max-width:930px}
+.experience-layout .detail-sections{margin-top:32px;padding:0;border:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 64px}
+.experience-layout .detail-sections h2{font-size:34px;line-height:1.3;margin-bottom:16px}
+.experience-layout .detail-sections p{font-size:20px;line-height:1.95}
+.experience-layout .detail-sections section:nth-child(n+3){border-top:1px solid #ffffff30;padding-top:25px}
+.experience-layout .detail-return{margin-top:38px;padding-top:23px}
+.experience-layout .detail-backdrop:after{background:linear-gradient(90deg,#050e18e8 0%,#07101bd0 42%,#07101b85 75%,#07101b45 100%)}
+@media(max-width:700px){
+ .experience-layout .detail-main{padding:30px 24px 40px}
+ .experience-layout .detail-hero h1{font-size:58px}
+ .experience-layout .detail-role,.experience-layout .detail-period{font-size:21px}
+ .experience-layout .detail-sections{grid-template-columns:1fr;gap:28px}
+ .experience-layout .detail-sections h2{font-size:30px}
+ .experience-layout .detail-sections section:nth-child(n+2){border-top:1px solid #ffffff30;padding-top:25px}
+}

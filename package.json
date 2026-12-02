@@ -1,28 +1,31 @@
 {
-  "name": "haar-world",
+  "name": "castle-portfolio",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.25.0",
   "engines": {
-    "node": "^22.12.0 || >=24.0.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "check:assets": "node scripts/check-assets.mjs",
+    "build": "tsc --noEmit && node scripts/check-assets.mjs && vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "serve": "node scripts/serve.mjs",
-    "pack:preview": "node scripts/pack-preview.mjs"
+    "test": "playwright test",
+    "frames": "node scripts/extract-frames.mjs"
   },
   "dependencies": {
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
-    "@vitejs/plugin-react": "^5.1.0",
-    "typescript": "~5.9.3",
-    "vite": "^7.3.0"
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.0"
   }
 }
