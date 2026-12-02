@@ -22,6 +22,8 @@ export class ScrollFilm {
   private scheduled = false;
   private disposed = false;
   private touchY: number | null = null;
+  private touchX = 0;
+  private sectionTops: number[] = [];
   private touchUsed = false;
   private lastWheelAt = -Infinity;
   private wheelUsed = false;
@@ -74,6 +76,7 @@ export class ScrollFilm {
   }
 
   private resize = () => {
+    this.sectionTops = this.sections.map(section => section.offsetTop);
     // The film is 1080p: larger backing stores waste fill rate on Retina/4K screens.
     const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2_100_000 / (innerWidth * innerHeight)));
     this.canvas.width = Math.round(innerWidth * ratio);
@@ -128,8 +131,7 @@ export class ScrollFilm {
     if (this.transitioning || this.disposed) return;
     this.transitioning = true;
     this.canvas.dataset.transitioning = 'true';
-    const from = scrollY;
-    const destinationTop = this.sections[next].offsetTop;
+    const fromPage = this.state.page;
     const fromPosition = this.position;
     this.target = frame;
     this.requestedPosition = frame;
@@ -155,7 +157,8 @@ export class ScrollFilm {
       elapsed = nextElapsed;
       this.position = position;
       this.update({ page: next });
-      scrollTo(0, from + (destinationTop - from) * ease);
+      const from = this.sectionTops[fromPage];
+      scrollTo(0, from + (this.sectionTops[next] - from) * ease);
       if (t < 1) this.raf(animate);
       else {
         this.position = frame;
@@ -212,12 +215,15 @@ export class ScrollFilm {
     }, { passive: false, signal });
     addEventListener('touchstart', event => {
       this.touchY = event.touches.length === 1 ? event.touches[0].clientY : null;
+      this.touchX = event.touches[0]?.clientX ?? 0;
       this.touchUsed = false;
     }, { passive: true, signal });
     addEventListener('touchmove', event => {
       if (this.touchY === null || event.touches.length !== 1) return;
-      event.preventDefault();
+      if ((window.visualViewport?.scale ?? 1) > 1.05) return;
       const y = event.touches[0].clientY;
+      if (Math.abs(event.touches[0].clientX - this.touchX) > Math.abs(this.touchY - y)) return;
+      event.preventDefault();
       if (this.touchUsed || Math.abs(this.touchY - y) < motion.touchThresholdPx) return;
       this.touchUsed = true;
       this.step(this.touchY - y);

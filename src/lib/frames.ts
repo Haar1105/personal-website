@@ -25,6 +25,7 @@ export class FrameCache {
   private center = 1;
   private destination = 1;
   private disposed = false;
+  private readonly compact = matchMedia('(max-width:700px), (pointer:coarse)').matches;
 
   constructor(private readonly onReady: () => void, private readonly onError: (frame: number) => void, private readonly anchors: number[] = []) {}
 
@@ -68,7 +69,8 @@ export class FrameCache {
       const critical = this.queue.findIndex(n => n === this.destination);
       // Only destination anchors may use the reserved slot. Intermediate centers
       // must not consume it, or a slow connection could block the next chapter.
-      if (this.loading >= 7 || (this.loading >= 6 && critical < 0)) break;
+      const concurrent = this.compact ? 4 : 6;
+      if (this.loading >= concurrent + 1 || (this.loading >= concurrent && critical < 0)) break;
       const frame = this.queue.splice(critical >= 0 ? critical : 0, 1)[0];
       if (this.entries.has(frame)) continue;
       const image = new Image();
@@ -103,7 +105,7 @@ export class FrameCache {
     const candidates = [...this.entries.keys()]
       .filter(n => !this.anchors.includes(n) && n !== this.center && n !== this.center + 1 && n !== this.destination && this.entries.get(n)?.ready)
       .sort((a, b) => Math.abs(b - this.center) - Math.abs(a - this.center));
-    while (this.entries.size > 40 && candidates.length) this.entries.delete(candidates.shift()!);
+    while (this.entries.size > (this.compact ? 20 : 40) && candidates.length) this.entries.delete(candidates.shift()!);
   }
 
   dispose() {
@@ -112,4 +114,3 @@ export class FrameCache {
     this.entries.clear(); this.queue = [];
   }
 }
-
