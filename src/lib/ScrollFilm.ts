@@ -48,7 +48,7 @@ export class ScrollFilm {
       if (frame === Math.floor(this.requestedPosition) || frame === Math.ceil(this.requestedPosition) || frame === Math.round(this.target)) {
         this.update({ loading: false, error: 'A scene could not load.' });
       }
-    });
+    }, this.keyframes);
     history.scrollRestoration = 'manual';
     scrollTo(0, 0);
     this.bindEvents();
@@ -74,10 +74,11 @@ export class ScrollFilm {
   }
 
   private resize = () => {
-    const ratio = Math.max(1, devicePixelRatio || 1);
+    // The film is 1080p: larger backing stores waste fill rate on Retina/4K screens.
+    const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2_100_000 / (innerWidth * innerHeight)));
     this.canvas.width = Math.round(innerWidth * ratio);
     this.canvas.height = Math.round(innerHeight * ratio);
-    this.context.imageSmoothingEnabled = false;
+    this.context.imageSmoothingEnabled = true;
     this.draw(this.position);
     if (!this.transitioning) scrollTo(0, this.sections[this.state.page].offsetTop);
   };
@@ -91,11 +92,13 @@ export class ScrollFilm {
   }
 
   private draw(position: number): boolean {
-    const lower = Math.floor(position), upper = Math.ceil(position);
+    const pair = this.cache.surrounding(position);
+    if (!pair) return false;
+    const [lower, upper] = pair;
     const first = this.cache.get(lower), second = this.cache.get(upper);
     if (!first || !second) return false;
     this.paint(first);
-    if (upper !== lower) this.paint(second, position - lower);
+    if (upper !== lower) this.paint(second, (position - lower) / (upper - lower));
     this.recordPosition(position);
     return true;
   }
@@ -104,7 +107,8 @@ export class ScrollFilm {
     const frame = Math.round(position);
     this.canvas.dataset.frame = String(frame);
     this.canvas.dataset.position = position.toFixed(4);
-    this.update({ frame, loading: false, error: '' });
+    // Frame diagnostics stay on canvas; React only needs settled anchors and status.
+    if (!this.transitioning || position === this.target) this.update({ frame, loading: false, error: '' });
   }
 
   private wake = () => {
@@ -125,6 +129,7 @@ export class ScrollFilm {
     this.transitioning = true;
     this.canvas.dataset.transitioning = 'true';
     const from = scrollY;
+    const destinationTop = this.sections[next].offsetTop;
     const fromPosition = this.position;
     this.target = frame;
     this.requestedPosition = frame;
@@ -133,9 +138,9 @@ export class ScrollFilm {
     let elapsed = 0;
     const duration = this.reducedMotion.matches ? 0 : motion.chapterTransitionMs;
     const animate = (now: number) => {
-      const dt = previousTime === null ? 0 : Math.max(0, Math.min(32, now - previousTime));
+      const dt = previousTime === null ? 0 : Math.max(0, now - previousTime);
       previousTime = now;
-      // Loaded samples advance the animation clock. Slow loading cannot cause a jump.
+      // Wait for the destination once; missing intermediate files cannot stall the flight.
       if (!this.cache.get(frame)) {
         this.cache.prepare(Math.floor(this.position), frame);
         this.raf(animate); return;
@@ -150,7 +155,7 @@ export class ScrollFilm {
       elapsed = nextElapsed;
       this.position = position;
       this.update({ page: next });
-      scrollTo(0, from + (this.sections[next].offsetTop - from) * ease);
+      scrollTo(0, from + (destinationTop - from) * ease);
       if (t < 1) this.raf(animate);
       else {
         this.position = frame;

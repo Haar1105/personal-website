@@ -100,7 +100,7 @@ test('autoplay draws intermediate video frames with fractional blending', async 
 test('slow destination loading holds the current page, then completes automatically', async ({ page }) => {
   let release!: () => void;
   const blocked = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/frame_0076.jpg*', async route => { await blocked; await route.continue(); });
+  await page.route('**/frame_0076.webp*', async route => { await blocked; await route.continue(); });
   await page.goto('/');
   await expect(page.locator('#scene')).toHaveAttribute('data-frame', '1');
   await page.mouse.wheel(0, 120);
@@ -109,6 +109,27 @@ test('slow destination loading holds the current page, then completes automatica
   expect(await page.evaluate(() => scrollY)).toBe(0);
   release();
   await settled(page, 1);
+});
+
+test('missing intermediate frames do not extend the two-second chapter transition', async ({ page }) => {
+  const anchorsOnly = new Set([1, 76, 151, 226, 301]);
+  let release!: () => void;
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/frame_*.webp*', async route => {
+    const frame = Number(route.request().url().match(/frame_(\d+)/)?.[1]);
+    if (!anchorsOnly.has(frame)) await blocked;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    await expect(page.locator('#scene')).toHaveAttribute('data-frame', '1');
+    const started = Date.now();
+    await page.mouse.wheel(0, 120);
+    await settled(page, 1);
+    expect(Date.now() - started).toBeLessThan(3500);
+    await page.mouse.wheel(0, 120);
+    await settled(page, 2);
+  } finally { release(); await page.unrouteAll({ behavior: 'wait' }); }
 });
 
 test('navigation and reduced-motion keyboard input use the same five page anchors', async ({ page }) => {
