@@ -2,11 +2,14 @@ import { useEffect, useRef } from 'react';
 import type { Project } from '../config/projects';
 import { site } from '../config/site';
 import { LifeInterests } from './LifeInterests';
+import experienceBackground from '../assets/backgrounds/experience.webp';
+import campusBackground from '../assets/backgrounds/campus-generated.webp';
+import aboutBackground from '../assets/backgrounds/about-generated.webp';
 
 const category = {
-  experience: { label: 'Experience', image: 'experience.webp' },
-  campus: { label: 'Campus', image: 'campus-generated.webp' },
-  about: { label: 'About', image: 'about-generated.webp' },
+  experience: { label: 'Experience', image: experienceBackground },
+  campus: { label: 'Campus', image: campusBackground },
+  about: { label: 'About', image: aboutBackground },
 };
 export function ProjectDetail({ project }: { project?: Project }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -20,7 +23,7 @@ export function ProjectDetail({ project }: { project?: Project }) {
   const life = project?.id === 'life-personality';
   const experienceLayout = back === 'experience' || back === 'campus';
   return <div className={`project-page detail-${back}${experienceLayout ? ' experience-layout' : ''}${life ? ' life-page' : ''}`}>
-    <div className="detail-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}backgrounds/${section.image}")` }} />
+    <div className="detail-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${section.image}")` }} />
     <header className="detail-header">
       <a className="detail-brand" href="#/home">{site.name}<span aria-hidden="true">✧</span></a>
       <a className="text-link" href={`#/${back}`}>Back to {section.label}</a>

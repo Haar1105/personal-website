@@ -10,7 +10,10 @@ for (let i = 1; i <= media.totalFrames; i++) {
   if ((await stat(resolve(directory, name))).size === 0) throw new Error(`Empty frame: ${name}`);
 }
 console.log(`Verified all ${media.totalFrames} sequential video frames.`);
-for (const asset of ['backgrounds/experience.webp', 'backgrounds/campus-generated.webp', 'backgrounds/about-generated.webp', 'emblems/tianjin.svg', 'emblems/hunan.png', 'fonts/HaarKai-subset.woff2', 'fonts/GreatVibes-Regular.woff2', 'fonts/LXGWWenKaiGBLite-Regular.woff2']) {
+for (const name of ['experience.webp','campus-generated.webp','about-generated.webp']) {
+  if ((await stat(resolve(root,'src/assets/backgrounds',name))).size === 0) throw new Error(`Empty detail background: ${name}`);
+}
+for (const asset of ['emblems/tianjin.svg', 'emblems/hunan.png', 'fonts/HaarKai-subset.woff2', 'fonts/GreatVibes-Regular.woff2', 'fonts/LXGWWenKaiGBLite-Regular.woff2']) {
   if ((await stat(resolve(root, 'public', asset))).size === 0) throw new Error(`Empty asset: ${asset}`);
 }
 console.log('Verified detail backgrounds, university emblems and local fonts.');
