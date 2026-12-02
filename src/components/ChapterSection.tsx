@@ -11,7 +11,7 @@ export function ChapterSection({ chapter, index, active, sectionRef, onNavigate 
       <div className="chapter-intro"><div>
         {index !== 0 && <p className="eyebrow"><span className="short-line" />{chapter.eyebrow}</p>}
         <Heading id={`title-${chapter.id}`} className={index === 0 ? 'signature-heading' : undefined}>
-          {chapter.title[0]}{chapter.title[1] && <><br />{chapter.title[1]}</>}
+          {chapter.title[0]}{chapter.title[1] && <><br />{' '}{chapter.title[1]}</>}
         </Heading>
       </div></div>
       {index === 0 && <svg className="signature-rule" viewBox="0 0 720 48" fill="none" aria-hidden="true"><path d="M5 18C175 62 469 29 712 4" /></svg>}
