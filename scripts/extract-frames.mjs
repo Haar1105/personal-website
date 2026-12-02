@@ -29,8 +29,8 @@ const stream = probe.streams?.[0];
 if (!stream) throw new Error('No video stream found.');
 await mkdir(staging);
 try {
-  await run(process.env.FFMPEG_PATH || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', resolve(input), '-vf', `fps=${media.fps}`, '-q:v', '2', resolve(staging, 'frame_%04d.jpg')]);
-  const files = (await readdir(staging)).filter(name => /^frame_\d{4}\.jpg$/.test(name));
+  await run(process.env.FFMPEG_PATH || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', resolve(input), '-vf', `fps=${media.fps},scale=min(1922\\,iw):-2`, '-c:v', 'libwebp', '-quality', '76', resolve(staging, 'frame_%04d.webp')]);
+  const files = (await readdir(staging)).filter(name => /^frame_\d{4}\.webp$/.test(name));
   if (files.length < 5) throw new Error('Video is too short for five chapters.');
   const existed = await stat(output).then(() => true, () => false);
   if (existed) await rename(output, backup);
@@ -43,7 +43,7 @@ try {
     throw error;
   }
   if (existed) await rm(backup, { recursive: true, force: true });
-  console.log(`Extracted ${files.length} frames at original resolution. Updated src/config/media.json.`);
+  console.log(`Extracted ${files.length} frames as optimized WebP images. Updated src/config/media.json.`);
 } finally {
   await rm(staging, { recursive: true, force: true });
 }

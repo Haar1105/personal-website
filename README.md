@@ -1,5 +1,3 @@
-网站地址：https://haar1105.github.io/personal-website/
-
 # Haar · 城堡个人网站
 
 React + TypeScript + Vite 工程，素材与字体均保存在本地，可部署 GitHub Pages。英文使用白色 Times New Roman 斜体，首页大标题使用 Great Vibes 花体 Haar.，中文楷体，适配电脑和手机。
@@ -74,9 +72,17 @@ npm test
 1. 新建 GitHub 仓库，将此项目作为仓库根目录提交，保留 .github/、.gitignore、锁文件；不要上传 node_modules 或 dist。
 2. 推送至 main 分支。
 3. 仓库 Settings → Pages → Source 选择 GitHub Actions。
-4. 等待内置 .github/workflows/pages.yml 安装、构建、测试和部署完成。
+4. 等待内置 GitHub Pages 工作流安装、构建、测试和部署完成。
 
-Vite 使用相对 base，应用使用 BASE_URL，支持仓库子目录。网站通过本仓库的 GitHub Actions 工作流自动构建、测试并部署到 GitHub Pages。纯前端，无数据库、登录或表单提交服务。
+Vite 使用相对 base，应用使用 BASE_URL，支持仓库子目录。网站发布于 https://haar1105.github.io/personal-website/ 。纯前端，无数据库、登录或表单提交服务。
+
+## 加载与动画优化
+
+视频帧采用 WebP，五个静止关键帧保留原尺寸，中间帧宽度为 1440 像素；详情背景和生活照也采用 WebP。301 帧约 19.4 MB，按需加载，不一次下载整个视频序列。图片异步解码，缓存最多约 40 帧，关键帧优先加载并保留。
+
+翻页先等待目标关键帧，然后执行 2 秒动画。网络较慢时使用已解码的相邻采样帧混合，避免逐帧等待造成卡顿。高分屏的背景画布限制在约 210 万像素，逐帧绘制不触发整页 React 渲染。首页火光预先计算路径，并合并拖尾光晕的绘制。
+
+中文字库优先使用 129 KB 的本站文字子集，完整字体保留作为新增文字的回退。背景音乐压缩为 128 kbps，默认只预取元数据；允许自动播放时仍会自动开始，跨页面播放和静音记忆保持不变。
 
 ## 字体与校徽来源
 

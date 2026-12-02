@@ -4,9 +4,9 @@ import { site } from '../config/site';
 import { LifeInterests } from './LifeInterests';
 
 const category = {
-  experience: { label: 'Experience', image: 'experience.png' },
-  campus: { label: 'Campus', image: 'campus-generated.png' },
-  about: { label: 'About', image: 'about-generated.png' },
+  experience: { label: 'Experience', image: 'experience.webp' },
+  campus: { label: 'Campus', image: 'campus-generated.webp' },
+  about: { label: 'About', image: 'about-generated.webp' },
 };
 export function ProjectDetail({ project }: { project?: Project }) {
   const heading = useRef<HTMLHeadingElement>(null);

@@ -44,7 +44,7 @@ export function BackgroundMusic({ detail }: { detail: boolean }) {
     if (!muted) void element.play().then(() => setSilent(false)).catch(() => setSilent(true));
   };
   return <>
-    <audio ref={audio} id="background-music" src={`${import.meta.env.BASE_URL}audio/winter.mp3`} preload="auto" loop />
+    <audio ref={audio} id="background-music" src={`${import.meta.env.BASE_URL}audio/winter.mp3?v=compact-1`} preload="metadata" loop />
     <button className="music-control" data-detail={detail} onPointerDown={() => { requestedMute.current = !silent; }}
       onPointerCancel={() => { requestedMute.current = null; }}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') requestedMute.current = !silent; }}

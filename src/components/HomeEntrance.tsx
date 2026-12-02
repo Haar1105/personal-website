@@ -56,7 +56,17 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
         {x:lamp.x-30*fontScale,y:crest+71*fontScale}, lamp,
       ]));
       const length = path.getTotalLength();
-      const ratio = Math.min(devicePixelRatio || 1, 2);
+      // SVG geometry queries are expensive: sample once and interpolate during flight.
+      const samples = Array.from({ length: 513 }, (_, i) => {
+        const p = path.getPointAtLength(i * length / 512);
+        return { x: p.x, y: p.y };
+      });
+      const at = (progress: number) => {
+        const p = clamp(progress) * 512, index = Math.floor(p), mix = p - index;
+        const a = samples[index], b = samples[Math.min(index + 1, 512)];
+        return { x: a.x + (b.x - a.x) * mix, y: a.y + (b.y - a.y) * mix };
+      };
+      const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2_100_000 / (innerWidth * innerHeight)));
       canvas.width = Math.round(innerWidth * ratio); canvas.height = Math.round(innerHeight * ratio);
       ctx.scale(ratio, ratio);
       const start = performance.now();
@@ -70,7 +80,7 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
       const tick = (now: number) => {
         if (disposed) return;
         const t = (now - start) / 1000;
-        for (const { el, delay, distance } of movers) if (el) {
+        for (const { el, delay, distance } of movers) if (el && (t < delay + 1.2 || el.style.opacity !== '1')) {
           const p = ease((t-delay)/1.15);
           el.style.opacity = String(p); el.style.transform = `translateX(${-distance*(1-p)}px)`;
         }
@@ -79,16 +89,24 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
         if (t >= .12 && t < 3.62) {
           const flight = clamp((t-.12)/3.45), progress = flight*flight*(3-2*flight);
           ctx.save(); ctx.translate(-80*(1-ease((t-.12)/1.15)), 0);
+          // One glow pass for the entire trail replaces 43 separate blur filters.
+          ctx.beginPath();
+          for (let i=42;i>=0;i--) {
+            const q=at(progress-i*.0029);
+            if(i===42)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
+          }
+          ctx.lineWidth=2;ctx.strokeStyle='rgba(255,177,59,.25)';
+          ctx.shadowColor='#ffb13b';ctx.shadowBlur=18;ctx.stroke();
           for (let i=42;i>=0;i--) {
             const p=progress-i*.0029; if(p<0)continue;
-            const q=path.getPointAtLength(p*length), alpha=(1-i/43)*.76;
-            ctx.strokeStyle=`rgba(255,${Math.round(155+80*(1-i/43))},85,${alpha})`;ctx.shadowColor='#ffb13b';ctx.shadowBlur=18;
-            const previous=path.getPointAtLength(Math.max(0,p-.0029)*length);
+            const q=at(p), alpha=(1-i/43)*.76;
+            ctx.strokeStyle=`rgba(255,${Math.round(155+80*(1-i/43))},85,${alpha})`;ctx.shadowBlur=0;
+            const previous=at(p-.0029);
             ctx.lineWidth=Math.max(.7,4.4*(1-i/43));ctx.lineCap='round';
             ctx.beginPath();ctx.moveTo(previous.x,previous.y);ctx.lineTo(q.x,q.y);ctx.stroke();
             if(i%4===0){ctx.beginPath();ctx.fillStyle=`rgba(255,211,119,${alpha*.7})`;ctx.arc(q.x+Math.sin(i*8)*i*.42,q.y+Math.cos(i*3)*i*.36,1.2,0,Math.PI*2);ctx.fill();}
           }
-          const q=path.getPointAtLength(progress*length);
+          const q=at(progress);
           glow(q.x,q.y,30,.85);
           ctx.save();ctx.translate(q.x,q.y);ctx.rotate(.2*Math.sin(t*10));ctx.fillStyle='#fff5c7';ctx.shadowColor='#ffad22';ctx.shadowBlur=16;
           ctx.beginPath();ctx.moveTo(0,-12);ctx.bezierCurveTo(1,-5,8,-1,5,5);ctx.bezierCurveTo(1,11,-8,6,-5,0);ctx.quadraticCurveTo(-2,-5,0,-12);ctx.fill();ctx.restore();ctx.restore();
@@ -102,3 +120,4 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
   }, [active, ready]);
   return <canvas ref={surface} className="home-flame" aria-hidden="true" />;
 }
+

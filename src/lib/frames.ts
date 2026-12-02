@@ -12,7 +12,7 @@ export function splitFrames(total: number, count: number): FrameRange[] {
 }
 
 export const frameUrl = (frame: number) =>
-  `${import.meta.env.BASE_URL}${media.directory}/frame_${String(Math.round(frame)).padStart(4, '0')}.jpg?v=${media.version}`;
+  `${import.meta.env.BASE_URL}${media.directory}/frame_${String(Math.round(frame)).padStart(4, '0')}.webp?v=${media.version}`;
 
 type Entry = { image: HTMLImageElement; ready: boolean };
 
@@ -26,11 +26,22 @@ export class FrameCache {
   private destination = 1;
   private disposed = false;
 
-  constructor(private readonly onReady: () => void, private readonly onError: (frame: number) => void) {}
+  constructor(private readonly onReady: () => void, private readonly onError: (frame: number) => void, private readonly anchors: number[] = []) {}
 
   get(frame: number): HTMLImageElement | undefined {
     const entry = this.entries.get(frame);
     return entry?.ready ? entry.image : undefined;
+  }
+
+  /** Use the closest decoded samples when the network is behind the animation.
+   * The endpoints stay pinned, so timing never depends on every intermediate file. */
+  surrounding(position: number): [number, number] | undefined {
+    let lower = -Infinity, upper = Infinity;
+    for (const [frame, entry] of this.entries) if (entry.ready) {
+      if (frame <= position) lower = Math.max(lower, frame);
+      if (frame >= position) upper = Math.min(upper, frame);
+    }
+    return Number.isFinite(lower) && Number.isFinite(upper) ? [lower, upper] : undefined;
   }
 
   prepare(frame: number, target: number) {
@@ -42,7 +53,9 @@ export class FrameCache {
     const direction = target >= frame ? 1 : -1;
     // Both neighbors must be ready before drawing a fractional frame.
     const wanted = [frame, frame + 1, Math.round(target)];
-    for (let i = 1; i <= 12; i++) wanted.push(frame + direction * i);
+    // Sparse future samples arrive first; nearby frames fill in progressively.
+    for (const ahead of [6, 12, 18, 24]) wanted.push(frame + direction * ahead);
+    for (let i = 1; i <= 24; i++) wanted.push(frame + direction * i);
     for (let i = 1; i <= 4; i++) wanted.push(frame - direction * i);
     this.queue = [...new Set(wanted)].filter(n => n >= 1 && n <= media.totalFrames && !this.entries.has(n) && !this.failures.has(n));
     this.pump();
@@ -51,14 +64,22 @@ export class FrameCache {
   retry() { this.failures.clear(); }
 
   private pump() {
-    while (!this.disposed && this.loading < 4 && this.queue.length) {
-      const frame = this.queue.shift()!;
+    while (!this.disposed && this.queue.length) {
+      const critical = this.queue.findIndex(n => n === this.destination);
+      // Only destination anchors may use the reserved slot. Intermediate centers
+      // must not consume it, or a slow connection could block the next chapter.
+      if (this.loading >= 7 || (this.loading >= 6 && critical < 0)) break;
+      const frame = this.queue.splice(critical >= 0 ? critical : 0, 1)[0];
       if (this.entries.has(frame)) continue;
       const image = new Image();
+      image.decoding = 'async';
+      image.fetchPriority = frame === this.center || frame === this.destination ? 'high' : 'low';
       const entry = { image, ready: false };
       this.entries.set(frame, entry);
       this.loading++;
-      image.onload = () => {
+      image.onload = async () => {
+        // Decode before the animation's draw call, rather than blocking its RAF.
+        try { await image.decode(); } catch { /* onerror handles invalid files. */ }
         if (this.disposed) return;
         entry.ready = true;
         this.loading--;
@@ -80,9 +101,9 @@ export class FrameCache {
 
   private trim() {
     const candidates = [...this.entries.keys()]
-      .filter(n => n !== this.center && n !== this.center + 1 && n !== this.destination && this.entries.get(n)?.ready)
+      .filter(n => !this.anchors.includes(n) && n !== this.center && n !== this.center + 1 && n !== this.destination && this.entries.get(n)?.ready)
       .sort((a, b) => Math.abs(b - this.center) - Math.abs(a - this.center));
-    while (this.entries.size > 32 && candidates.length) this.entries.delete(candidates.shift()!);
+    while (this.entries.size > 40 && candidates.length) this.entries.delete(candidates.shift()!);
   }
 
   dispose() {
@@ -91,3 +112,4 @@ export class FrameCache {
     this.entries.clear(); this.queue = [];
   }
 }
+

@@ -3,17 +3,17 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const media = JSON.parse(await readFile(resolve(root, 'src/config/media.json'), 'utf8'));
 const directory = resolve(root, 'public', media.directory);
-const files = (await readdir(directory)).filter(name => /^frame_\d{4}\.jpg$/.test(name));
+const files = (await readdir(directory)).filter(name => /^frame_\d{4}\.webp$/.test(name));
 if (files.length !== media.totalFrames) throw new Error(`Expected ${media.totalFrames} frames; found ${files.length}.`);
 for (let i = 1; i <= media.totalFrames; i++) {
-  const name = `frame_${String(i).padStart(4, '0')}.jpg`;
+  const name = `frame_${String(i).padStart(4, '0')}.webp`;
   if ((await stat(resolve(directory, name))).size === 0) throw new Error(`Empty frame: ${name}`);
 }
 console.log(`Verified all ${media.totalFrames} sequential video frames.`);
-for (const asset of ['backgrounds/experience.png', 'backgrounds/campus-generated.png', 'backgrounds/about-generated.png', 'emblems/tianjin.svg', 'emblems/hunan.png', 'fonts/GreatVibes-Regular.woff2', 'fonts/LXGWWenKaiGBLite-Regular.woff2']) {
+for (const asset of ['backgrounds/experience.webp', 'backgrounds/campus-generated.webp', 'backgrounds/about-generated.webp', 'emblems/tianjin.svg', 'emblems/hunan.png', 'fonts/HaarKai-subset.woff2', 'fonts/GreatVibes-Regular.woff2', 'fonts/LXGWWenKaiGBLite-Regular.woff2']) {
   if ((await stat(resolve(root, 'public', asset))).size === 0) throw new Error(`Empty asset: ${asset}`);
 }
 console.log('Verified detail backgrounds, university emblems and local fonts.');
 
-for (const asset of ['photos/life-1.jpg','photos/life-2.jpg','photos/life-3.jpg','icons/infp.svg','icons/valorant.png','icons/naraka.jpg','audio/winter.mp3']) { if ((await stat(resolve(root,'public',asset))).size === 0) throw new Error(`Empty asset: ${asset}`); }
+for (const asset of ['photos/life-1.webp','photos/life-2.webp','photos/life-3.webp','icons/infp.svg','icons/valorant.png','icons/naraka.jpg','audio/winter.mp3']) { if ((await stat(resolve(root,'public',asset))).size === 0) throw new Error(`Empty asset: ${asset}`); }
 console.log('Verified life photos, game/personality icons and background music.');
