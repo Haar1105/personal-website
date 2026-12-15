@@ -1,5 +1,19 @@
 import { test, expect } from '@playwright/test';
 
+test('a slow chapter image can restore itself after the navigation deadline', async ({page}) => {
+  await page.route('**/frame_0076.webp*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 5500));
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.locator('#scene')).toHaveAttribute('data-frame','1');
+  await page.mouse.wheel(0,120);
+  await expect(page.locator('#load-status button')).toBeVisible({timeout:6500});
+  await expect(page.locator('#experience .project-preview').first()).toBeInViewport();
+  await expect(page.locator('#scene')).toHaveAttribute('data-frame','76');
+  await expect(page.locator('#load-status')).toBeEmpty();
+});
+
 test('a hanging request releases navigation and a late response cannot replace a newer chapter', async ({page}) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });

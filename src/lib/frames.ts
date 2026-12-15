@@ -102,7 +102,9 @@ export class FrameCache {
         }
         this.pump();
       };
-      entry.timer = window.setTimeout(() => finish(false), 5000);
+      // The UI can proceed after four seconds, but keep slow chapter images
+      // alive to restore the picture when the download finally completes.
+      entry.timer = window.setTimeout(() => finish(false), this.anchors.includes(frame) ? 30000 : 5000);
       image.onerror = () => finish(false);
       image.onload = async () => {
         try { await image.decode(); } catch { /* Some engines reject decode for otherwise valid images. */ }
