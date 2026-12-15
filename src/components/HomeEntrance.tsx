@@ -32,11 +32,14 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
     let frame = 0, disposed = false;
     const restore = () => movers.forEach(({ el }) => { if (el) { el.style.removeProperty('opacity'); el.style.removeProperty('transform'); } });
     movers.forEach(({ el }) => { if (el) el.style.opacity = '0'; });
-    const stop = () => { disposed = true; cancelAnimationFrame(frame); restore(); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.dataset.phase = 'idle'; };
+    const stop = () => { disposed = true; clearTimeout(fontTimeout); cancelAnimationFrame(frame); restore(); ctx.clearRect(0, 0, canvas.width, canvas.height); canvas.dataset.phase = 'idle'; };
+    // A blocked font must not leave the navigation and title invisible.
+    const fontTimeout = window.setTimeout(stop, 1200);
     const events = new AbortController();
     window.addEventListener('resize', stop, { signal: events.signal });
-    document.fonts.ready.then(() => {
+    document.fonts.load('48px HaarSignature').then(() => {
       if (disposed) return;
+      clearTimeout(fontTimeout);
       const rect = heading.getBoundingClientRect();
       const fontScale = parseFloat(getComputedStyle(heading).fontSize) / 259.2;
       const hx = (x: number) => rect.left + (x - 72) * fontScale;
@@ -115,9 +118,8 @@ export function HomeEntrance({ active, ready }: { active: boolean; ready: boolea
         if(t<6.6) frame=requestAnimationFrame(tick); else {restore();ctx.clearRect(0,0,innerWidth,innerHeight);canvas.dataset.phase='complete';}
       };
       frame=requestAnimationFrame(tick);
-    });
+    }).catch(stop);
     return () => { events.abort(); stop(); };
   }, [active, ready]);
   return <canvas ref={surface} className="home-flame" aria-hidden="true" />;
 }
-

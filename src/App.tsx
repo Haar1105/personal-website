@@ -36,7 +36,7 @@ function Portfolio({ initialPage }: { initialPage: number }) {
   return <>
     <canvas ref={canvas} id="scene" aria-hidden="true" style={{ backgroundImage: `url("${frameUrl(1 + Math.round(initialPage * (media.totalFrames - 1) / (chapters.length - 1)))}")` }} />
     <Header active={state.page} onNavigate={goTo} />
-    <HomeEntrance active={state.page === 0} ready={!state.loading && state.frame === 1} />
+    <HomeEntrance active={state.page === 0} ready={!state.loading && !state.error && state.frame === 1} />
     <main>{chapters.map((chapter, index) => <ChapterSection key={chapter.id} chapter={chapter} index={index} active={index === state.page} sectionRef={element => { sections.current[index] = element; }} onNavigate={goTo} />)}</main>
     <div id="load-status" role="status" aria-live="polite">
       {state.error ? <>{state.error} <button className="text-link" onClick={retry}>Retry</button></> : state.loading ? 'Preparing your journey…' : null}
