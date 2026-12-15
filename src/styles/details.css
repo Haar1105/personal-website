@@ -1,3 +1,5 @@
+/* The embedded preview stays behind the image until the selected file paints. */
+.detail-backdrop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 /* Shared preview layout for the four Experience / Campus detail pages. */
 .experience-layout .detail-main{max-width:1392px;padding:32px 72px 56px}
 .experience-layout .detail-kicker{font-size:27px;margin-bottom:22px}

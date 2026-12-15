@@ -34,7 +34,7 @@ npm run dev
 | src/config/profile.ts | 三张生活照路径、网易云歌单链接 |
 | src/config/motion.ts | 翻页时间与手势参数 |
 | src/styles/global.css | 字体、颜色、排版、响应式规则 |
-| src/assets/backgrounds/ | 三个大类背景，构建时生成带内容版本号的文件名 |
+| src/assets/backgrounds/ | 三类背景、手机竖屏版本和小图预览，构建时生成带内容版本号的文件名 |
 | public/emblems/ | 校徽，页面统一显示为白色透明底 |
 | public/fonts/ | 花体、楷体字体及许可证 |
 | public/frames/ | 301 张视频帧 |
@@ -86,7 +86,9 @@ Vite 使用相对 base，应用使用 BASE_URL，支持仓库子目录。网站�
 
 移动端使用动态视口高度与安全区域边距，320px 窄屏采用紧凑排版，横屏改为双栏。导航与音乐按钮的触摸区域至少 44px；详情页音乐按钮收为图标，避免遮挡正文。横向手势不触发章节翻页，翻页期间旋转屏幕会更新目标位置。手机与触摸设备最多缓存约 20 帧，减少解码内存占用。
 
-电脑和手机详情页共同引用 src/assets/backgrounds/ 中的三张背景。构建后的背景地址包含内容哈希，替换图片后地址自动变化，避免复用旧图片缓存。public/backgrounds/ 中的文件仅为旧版本兼容副本，新页面不再引用。若浏览器仍保留旧页面，可在网站地址的 # 前加入新的 ?v=版本 标记后重新打开。
+详情背景以 src/assets/backgrounds/ 下的 experience.webp、campus-generated.webp 和 about-generated.webp 为原图。宽度不超过 700px 且宽高比不超过 3:4 时，浏览器选择同一原图的竖屏版本。其余尺寸使用横图。进入章节后会预加载该类详情图，直接刷新详情页则由 HTML 提前选择对应图片，同时内嵌小图预览。所有正式背景文件都带内容哈希。
+
+替换原图后，使用带 libwebp 的 FFmpeg 运行 `node scripts/detail-images.mjs`，随原图一起提交更新的竖屏图、预览和 sources.json。普通构建直接使用已提交的文件，无需安装 FFmpeg。
 
 ## 字体与校徽来源
 

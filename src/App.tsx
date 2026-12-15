@@ -9,6 +9,7 @@ import { projects } from './config/projects';
 import media from './config/media.json';
 import { BackgroundMusic } from './components/BackgroundMusic';
 import { HomeEntrance } from './components/HomeEntrance';
+import { prepareBackground } from './lib/detailBackgrounds';
 
 export default function App() {
   const [route, setRoute] = useState(location.hash);
@@ -30,6 +31,7 @@ function Portfolio({ initialPage }: { initialPage: number }) {
   const sections = useRef<(HTMLElement | null)[]>([]);
   const { state, goTo, retry } = useScrollFilm(canvas, sections, initialPage);
   useEffect(() => { document.title = site.title; }, []);
+  useEffect(() => { prepareBackground(chapters[state.page].id); }, [state.page]);
   useEffect(() => {
     if (!location.hash.startsWith('#/projects/')) history.replaceState(null, '', `#/${chapters[state.page].id}`);
   }, [state.page]);
