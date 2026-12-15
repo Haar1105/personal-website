@@ -50,10 +50,13 @@ test('music recovers from a failed request on reconnect and still respects mute'
   await page.goto('/');
   const control = page.locator('.music-control');
   await expect(control).toHaveAttribute('aria-label','重试背景音乐');
+  // Give the page user activation before reconnect. Checking the label and
+  // clicking later can accidentally mute audio that started in between.
+  await page.mouse.click(10, 10);
   offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(() => page.locator('audio').evaluate(el => (el as HTMLAudioElement).duration)).toBeGreaterThan(30);
-  if (await control.textContent() === 'Unmute') await control.click();
+  await expect.poll(() => page.locator('audio').evaluate(el => (el as HTMLAudioElement).currentTime)).toBeGreaterThan(0);
   await expect(control).toHaveText('Mute');
   await control.click();
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
