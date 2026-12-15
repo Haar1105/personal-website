@@ -1,6 +1,8 @@
 /* Keep the film and chapter anchors aligned as mobile browser bars resize. */
 #scene,.home-flame{height:100dvh}
 .chapter{height:100dvh}
+#load-status{top:165px;font-size:18px}
+#load-status button{font-size:inherit;min-height:44px}
 
 @media(max-width:700px),(max-width:1000px) and (max-height:500px){
  :root{--gutter:20px;--mobile-left:max(var(--gutter),env(safe-area-inset-left,0px));--mobile-right:max(var(--gutter),env(safe-area-inset-right,0px))}

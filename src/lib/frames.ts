@@ -14,7 +14,7 @@ export function splitFrames(total: number, count: number): FrameRange[] {
 export const frameUrl = (frame: number) =>
   `${import.meta.env.BASE_URL}${media.directory}/frame_${String(Math.round(frame)).padStart(4, '0')}.webp?v=${media.version}`;
 
-type Entry = { image: HTMLImageElement; ready: boolean };
+type Entry = { image: HTMLImageElement; ready: boolean; timer?: number };
 
 /** Bounded, directional image loading; no eager decoding of the whole film. */
 export class FrameCache {
@@ -27,7 +27,7 @@ export class FrameCache {
   private disposed = false;
   private readonly compact = matchMedia('(max-width:700px), (pointer:coarse)').matches;
 
-  constructor(private readonly onReady: () => void, private readonly onError: (frame: number) => void, private readonly anchors: number[] = []) {}
+  constructor(private readonly onReady: (frame: number) => void, private readonly onError: (frame: number) => void, private readonly anchors: number[] = []) {}
 
   get(frame: number): HTMLImageElement | undefined {
     const entry = this.entries.get(frame);
@@ -45,24 +45,29 @@ export class FrameCache {
     return Number.isFinite(lower) && Number.isFinite(upper) ? [lower, upper] : undefined;
   }
 
-  prepare(frame: number, target: number) {
+  prepare(frame: number, target: number, moving = false) {
     if (this.disposed) return;
     this.center = frame;
     this.destination = Math.round(target);
-    if (this.failures.has(frame)) this.onError(frame);
-    if (this.failures.has(frame + 1)) this.onError(frame + 1);
     const direction = target >= frame ? 1 : -1;
-    // Both neighbors must be ready before drawing a fractional frame.
-    const wanted = [frame, frame + 1, Math.round(target)];
-    // Sparse future samples arrive first; nearby frames fill in progressively.
-    for (const ahead of [6, 12, 18, 24]) wanted.push(frame + direction * ahead);
-    for (let i = 1; i <= 24; i++) wanted.push(frame + direction * i);
-    for (let i = 1; i <= 4; i++) wanted.push(frame - direction * i);
+    const wanted = [this.destination];
+    if (moving) {
+      wanted.push(frame, frame + 1);
+      const limit = this.compact ? 10 : 24;
+      for (let i = 5; i <= limit; i += 5) wanted.push(frame + direction * i);
+      for (let i = 1; i <= limit; i++) wanted.push(frame + direction * i);
+      for (let i = 1; i <= 3; i++) wanted.push(frame - direction * i);
+    } else if (this.get(target) && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Keep the idle set smaller than the cache, even with every anchor pinned.
+      for (let i = 1; i <= (this.compact ? 3 : 6); i++) wanted.push(frame + i, frame - i);
+    }
     this.queue = [...new Set(wanted)].filter(n => n >= 1 && n <= media.totalFrames && !this.entries.has(n) && !this.failures.has(n));
     this.pump();
   }
 
-  retry() { this.failures.clear(); }
+  retry(frame: number) { this.failures.delete(frame); }
+
+  resetFailures() { this.failures.clear(); }
 
   private pump() {
     while (!this.disposed && this.queue.length) {
@@ -76,26 +81,32 @@ export class FrameCache {
       const image = new Image();
       image.decoding = 'async';
       image.fetchPriority = frame === this.center || frame === this.destination ? 'high' : 'low';
-      const entry = { image, ready: false };
+      const entry: Entry = { image, ready: false };
       this.entries.set(frame, entry);
       this.loading++;
-      image.onload = async () => {
-        // Decode before the animation's draw call, rather than blocking its RAF.
-        try { await image.decode(); } catch { /* onerror handles invalid files. */ }
-        if (this.disposed) return;
-        entry.ready = true;
+      const finish = (ready: boolean) => {
+        // Timeout, error and asynchronous decode may race. Release the slot once.
+        if (this.disposed || this.entries.get(frame) !== entry || entry.ready) return;
+        clearTimeout(entry.timer);
+        image.onload = image.onerror = null;
         this.loading--;
-        this.trim();
+        if (ready) {
+          entry.ready = true;
+          this.trim();
+          this.onReady(frame);
+        } else {
+          this.entries.delete(frame);
+          image.removeAttribute('src');
+          this.failures.add(frame);
+          this.onError(frame);
+        }
         this.pump();
-        this.onReady();
       };
-      image.onerror = () => {
-        if (this.disposed) return;
-        this.loading--;
-        this.entries.delete(frame);
-        this.failures.add(frame);
-        this.onError(frame);
-        this.pump();
+      entry.timer = window.setTimeout(() => finish(false), 5000);
+      image.onerror = () => finish(false);
+      image.onload = async () => {
+        try { await image.decode(); } catch { /* Some engines reject decode for otherwise valid images. */ }
+        finish(image.complete && image.naturalWidth > 0);
       };
       image.src = frameUrl(frame);
     }
@@ -110,7 +121,11 @@ export class FrameCache {
 
   dispose() {
     this.disposed = true;
-    for (const { image } of this.entries.values()) { image.onload = null; image.onerror = null; }
+    for (const { image, timer, ready } of this.entries.values()) {
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      if (!ready) image.removeAttribute('src');
+    }
     this.entries.clear(); this.queue = [];
   }
 }

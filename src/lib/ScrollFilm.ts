@@ -1,5 +1,5 @@
 import media from '../config/media.json';
-import { FrameCache } from './frames';
+import { FrameCache, frameUrl } from './frames';
 import { motion } from '../config/motion';
 
 export type FilmState = { page: number; frame: number; loading: boolean; error: string };
@@ -7,7 +7,7 @@ export const initialFilmState: FilmState = { page: 0, frame: 1, loading: true, e
 
 /** Owns canvas, wheel/touch/keyboard input and the five chapter transitions. */
 export class ScrollFilm {
-  private readonly context: CanvasRenderingContext2D;
+  private readonly context: CanvasRenderingContext2D | null;
   private readonly keyframes: number[];
   private readonly cache: FrameCache;
   private readonly events = new AbortController();
@@ -17,9 +17,11 @@ export class ScrollFilm {
   private state: FilmState = { ...initialFilmState };
   private position = 1;
   private target = 1;
-  private requestedPosition = 1;
+  private waitingFor: number | null = null;
+  private retryTimer?: number;
+  private deadline?: number;
+  private retried = false;
   private transitioning = false;
-  private scheduled = false;
   private disposed = false;
   private touchY: number | null = null;
   private touchX = 0;
@@ -35,28 +37,21 @@ export class ScrollFilm {
     private readonly onUpdate: (state: FilmState) => void,
     initialPage = 0,
   ) {
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw new Error('Your browser does not support Canvas 2D.');
-    this.context = context;
+    this.context = canvas.getContext('2d');
     // Five page anchors span the complete film, including its last frame.
     this.keyframes = sections.map((_, i) => sections.length === 1 ? 1 :
       1 + Math.round(i * (media.totalFrames - 1) / (sections.length - 1)));
     const page = Math.max(0, Math.min(sections.length - 1, initialPage));
-    this.position = this.target = this.requestedPosition = this.keyframes[page];
+    this.position = this.target = this.keyframes[page];
     this.state = { ...initialFilmState, page, frame: this.position };
     this.onUpdate(this.state);
     this.canvas.dataset.transitioning = 'false';
-    this.cache = new FrameCache(() => this.wake(), frame => {
-      if (frame === Math.floor(this.requestedPosition) || frame === Math.ceil(this.requestedPosition) || frame === Math.round(this.target)) {
-        this.update({ loading: false, error: 'A scene could not load.' });
-      }
-    }, this.keyframes);
+    this.cache = new FrameCache(this.onReady, this.onFailure, this.keyframes);
     history.scrollRestoration = 'manual';
     scrollTo(0, 0);
     this.bindEvents();
     this.resize();
-    this.cache.prepare(this.position, this.position);
-    this.wake();
+    this.requestPage(page);
   }
 
   private update(change: Partial<FilmState>) {
@@ -81,12 +76,13 @@ export class ScrollFilm {
     const ratio = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2_100_000 / (innerWidth * innerHeight)));
     this.canvas.width = Math.round(innerWidth * ratio);
     this.canvas.height = Math.round(innerHeight * ratio);
-    this.context.imageSmoothingEnabled = true;
-    this.draw(this.position);
+    if (this.context) this.context.imageSmoothingEnabled = true;
+    if (this.cache.get(this.position) || this.transitioning) this.draw(this.position);
     if (!this.transitioning) scrollTo(0, this.sections[this.state.page].offsetTop);
   };
 
   private paint(image: HTMLImageElement, alpha = 1) {
+    if (!this.context) return;
     const scale = Math.max(this.canvas.width / image.naturalWidth, this.canvas.height / image.naturalHeight);
     const width = Math.round(image.naturalWidth * scale), height = Math.round(image.naturalHeight * scale);
     this.context.globalAlpha = alpha;
@@ -114,58 +110,103 @@ export class ScrollFilm {
     if (!this.transitioning || position === this.target) this.update({ frame, loading: false, error: '' });
   }
 
-  private wake = () => {
-    if (this.scheduled || this.disposed) return;
-    this.scheduled = true;
-    this.raf(this.tick);
+  private requestPage(next: number) {
+    if (this.disposed || (this.transitioning && this.waitingFor === null)) return;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.deadline);
+    this.retried = false;
+    this.waitingFor = next;
+    this.target = this.keyframes[next];
+    this.transitioning = next !== this.state.page;
+    this.canvas.dataset.transitioning = String(this.transitioning);
+    this.update({ error: '', loading: !this.canvas.dataset.frame });
+    if (!this.context || this.cache.get(this.target)) this.onReady(this.target);
+    else {
+      // Release input even when the request never resolves.
+      this.deadline = window.setTimeout(() => this.showWithoutImage(), 4000);
+      this.cache.retry(this.target);
+      this.cache.prepare(this.position, this.target);
+    }
+  }
+
+  private onFailure = (frame: number) => {
+    if (frame !== this.target || this.waitingFor === null) return;
+    if (!this.retried && navigator.onLine) {
+      this.retried = true;
+      this.retryTimer = window.setTimeout(() => {
+        this.cache.retry(frame);
+        this.cache.prepare(this.position, frame);
+      }, 350);
+      return;
+    }
+    this.showWithoutImage();
   };
 
-  private tick = () => {
-    this.scheduled = false;
-    if (this.transitioning) return;
-    this.cache.prepare(Math.floor(this.position), this.position);
-    this.draw(this.position);
+  private showWithoutImage() {
+    if (this.waitingFor === null) return;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.deadline);
+    const next = this.waitingFor;
+    this.waitingFor = null;
+    this.position = this.target;
+    this.transitioning = false;
+    this.canvas.dataset.transitioning = 'false';
+    this.update({page: next, loading: false, error: 'Background unavailable.'});
+    scrollTo(0, this.sectionTops[next]);
+  }
+
+  private onReady = (frame: number) => {
+    if (frame !== this.target) return;
+    if (this.waitingFor === null) {
+      if (this.state.error) this.finishPage(this.state.page);
+      return;
+    }
+    clearTimeout(this.deadline);
+    const next = this.waitingFor;
+    this.waitingFor = null;
+    if (!this.context || !this.transitioning || !this.cache.get(this.position) || this.reducedMotion.matches) {
+      this.finishPage(next);
+      return;
+    }
+    this.animatePage(next, frame);
   };
 
-  private turn(next: number, frame: number) {
-    if (this.transitioning || this.disposed) return;
-    this.transitioning = true;
-    this.canvas.dataset.transitioning = 'true';
+  private finishPage(next: number) {
+    this.position = this.target;
+    this.transitioning = false;
+    this.canvas.dataset.transitioning = 'false';
+    this.canvas.style.backgroundImage = 'url("' + frameUrl(this.target) + '")';
+    if (this.context) {
+      this.draw(this.target);
+      this.cache.prepare(this.target, this.target);
+    } else this.recordPosition(this.target);
+    this.update({page:next});
+    scrollTo(0, this.sectionTops[next]);
+  }
+
+  private animatePage(next: number, frame: number) {
     const fromPage = this.state.page;
     const fromPosition = this.position;
-    this.target = frame;
-    this.requestedPosition = frame;
-    this.cache.prepare(Math.floor(this.position), frame);
+    this.cache.prepare(this.position, frame, true);
     let previousTime: number | null = null;
     let elapsed = 0;
-    const duration = this.reducedMotion.matches ? 0 : motion.chapterTransitionMs;
+    const duration = motion.chapterTransitionMs;
     const animate = (now: number) => {
       const dt = previousTime === null ? 0 : Math.max(0, now - previousTime);
       previousTime = now;
-      // Wait for the destination once; missing intermediate files cannot stall the flight.
-      if (!this.cache.get(frame)) {
-        this.cache.prepare(Math.floor(this.position), frame);
-        this.raf(animate); return;
-      }
       const nextElapsed = Math.min(duration, elapsed + dt);
       const t = duration ? nextElapsed / duration : 1;
       const ease = t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
       const position = fromPosition + (frame - fromPosition) * ease;
-      this.requestedPosition = position;
-      this.cache.prepare(Math.floor(position), frame);
-      if (!this.draw(position)) { this.raf(animate); return; }
+      if (t >= 1) { this.finishPage(next); return; }
+      if (Math.floor(position) !== Math.floor(this.position)) this.cache.prepare(Math.floor(position), frame, true);
+      this.draw(position);
       elapsed = nextElapsed;
       this.position = position;
       this.update({ page: next });
       const from = this.sectionTops[fromPage];
       scrollTo(0, from + (this.sectionTops[next] - from) * ease);
-      if (t < 1) this.raf(animate);
-      else {
-        this.position = frame;
-        this.transitioning = false;
-        this.canvas.dataset.transitioning = 'false';
-        this.wake();
-      }
+      this.raf(animate);
     };
     this.raf(animate);
   }
@@ -173,22 +214,19 @@ export class ScrollFilm {
   private step(direction: number) {
     if (this.transitioning || !direction) return;
     const next = this.state.page + Math.sign(direction);
-    if (next >= 0 && next < this.keyframes.length) this.turn(next, this.keyframes[next]);
+    if (next >= 0 && next < this.keyframes.length) this.requestPage(next);
   }
 
   goTo = (page: number) => {
     if (!Number.isInteger(page) || page < 0 || page >= this.keyframes.length) return;
-    if (page === 0) this.restart();
-    else if (page !== this.state.page) this.turn(page, this.keyframes[page]);
+    if (page !== this.state.page || this.waitingFor !== null || this.state.error) this.requestPage(page);
   };
 
   restart = () => {
-    if (this.transitioning) return;
-    if (this.state.page) this.turn(0, 1);
-    else { this.position = this.target = 1; scrollTo(0, 0); this.wake(); }
+    this.goTo(0);
   };
 
-  retry = () => { this.cache.retry(); this.update({ loading: true, error: '' }); this.wake(); };
+  retry = () => this.requestPage(this.state.page);
 
   private bindEvents() {
     const signal = this.events.signal;
@@ -238,11 +276,23 @@ export class ScrollFilm {
       if (event.key === 'End') { event.preventDefault(); if (!event.repeat) this.goTo(this.keyframes.length - 1); }
     }, { signal });
     addEventListener('resize', this.resize, { signal });
-    addEventListener('pageshow', event => { if (event.persisted) this.restart(); }, { signal });
+    const restore = () => {
+      this.resize();
+      if (this.state.error && navigator.onLine) this.retry();
+    };
+    this.canvas.addEventListener('contextrestored', restore, {signal});
+    addEventListener('pageshow', event => { if (event.persisted) restore(); }, { signal });
+    addEventListener('online', () => {
+      this.cache.resetFailures();
+      if (this.state.error) this.retry();
+    }, {signal});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) restore(); }, {signal});
   }
 
   dispose() {
     this.disposed = true;
+    clearTimeout(this.retryTimer);
+    clearTimeout(this.deadline);
     this.events.abort();
     this.animations.forEach(cancelAnimationFrame);
     this.animations.clear();

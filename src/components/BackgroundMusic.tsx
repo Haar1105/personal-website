@@ -15,9 +15,9 @@ export function BackgroundMusic({ detail }: { detail: boolean }) {
     element.volume = .32;
     element.muted = preference.current;
     let disposed = false;
-    const sync = () => { if (!disposed) setSilent(element.muted || element.paused); };
+    const sync = () => { if (!disposed) setSilent(element.muted || element.paused || !!element.error); };
     const attempt = () => {
-      if (preference.current || !element.paused) { sync(); return; }
+      if (preference.current || element.error || !element.paused) { sync(); return; }
       void element.play().then(sync).catch(sync);
     };
     const unlock = (event: Event) => {
@@ -27,6 +27,13 @@ export function BackgroundMusic({ detail }: { detail: boolean }) {
     const events = new AbortController();
     for (const type of ['playing', 'pause', 'volumechange']) element.addEventListener(type, sync, { signal: events.signal });
     element.addEventListener('error', () => { setFailed(true); sync(); }, { signal: events.signal });
+    element.addEventListener('playing', () => setFailed(false), { signal: events.signal });
+    window.addEventListener('online', () => {
+      if (!element.error || preference.current) return;
+      element.load();
+      setFailed(false);
+      attempt();
+    }, { signal: events.signal });
     for (const type of ['pointerdown', 'keydown', 'touchend', 'wheel']) window.addEventListener(type, unlock, { passive: true, signal: events.signal });
     attempt();
     return () => { disposed = true; events.abort(); };
@@ -41,7 +48,7 @@ export function BackgroundMusic({ detail }: { detail: boolean }) {
     element.muted = muted;
     try { localStorage.setItem('haar-music-muted', String(muted)); } catch { /* Audio remains usable without storage. */ }
     setSilent(muted || element.paused);
-    if (!muted) void element.play().then(() => setSilent(false)).catch(() => setSilent(true));
+    if (!muted) void element.play().then(() => setSilent(element.muted || element.paused)).catch(() => setSilent(true));
   };
   return <>
     <audio ref={audio} id="background-music" src={`${import.meta.env.BASE_URL}audio/winter.mp3?v=compact-1`} preload="metadata" loop />
