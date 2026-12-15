@@ -1,20 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Project } from '../config/projects';
 import { site } from '../config/site';
 import { LifeInterests } from './LifeInterests';
-import experienceBackground from '../assets/backgrounds/experience.webp';
-import campusBackground from '../assets/backgrounds/campus-generated.webp';
-import aboutBackground from '../assets/backgrounds/about-generated.webp';
+import { backgrounds } from '../lib/detailBackgrounds';
+import { portraitQuery } from '../config/detailImages';
 
-const category = {
-  experience: { label: 'Experience', image: experienceBackground },
-  campus: { label: 'Campus', image: campusBackground },
-  about: { label: 'About', image: aboutBackground },
-};
+const phoneScreen = matchMedia(portraitQuery);
+function watchScreen(notify: () => void) {
+  phoneScreen.addEventListener('change',notify);
+  return () => phoneScreen.removeEventListener('change',notify);
+}
+
+function DetailBackdrop({ chapter }: { chapter: Project['chapter'] }) {
+  const scene = backgrounds[chapter];
+  // WebKit can request the fallback src before React attaches a picture's sources.
+  const portrait = useSyncExternalStore(watchScreen, () => phoneScreen.matches);
+  const src = portrait ? scene.phone : scene.wide;
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const retry = () => {
+      const el = image.current;
+      if (el?.complete && !el.naturalWidth) el.src = src;
+    };
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [src]);
+  return <div className="detail-backdrop" aria-hidden="true" style={{backgroundImage: 'var(--preview-' + chapter + ')'}}>
+    <img ref={image} src={src} alt="" fetchPriority="high" decoding="async"
+      onError={event => { event.currentTarget.hidden = true; }}
+      onLoad={event => { event.currentTarget.hidden = false; }} />
+  </div>;
+}
 export function ProjectDetail({ project }: { project?: Project }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const back = project?.chapter ?? 'experience';
-  const section = category[back];
+  const section = backgrounds[back];
   useEffect(() => {
     document.title = `${project?.title ?? 'Page not found'} — ${site.name}`;
     scrollTo(0, 0);
@@ -23,7 +43,7 @@ export function ProjectDetail({ project }: { project?: Project }) {
   const life = project?.id === 'life-personality';
   const experienceLayout = back === 'experience' || back === 'campus';
   return <div className={`project-page detail-${back}${experienceLayout ? ' experience-layout' : ''}${life ? ' life-page' : ''}`}>
-    <div className="detail-backdrop" aria-hidden="true" style={{ backgroundImage: `url("${section.image}")` }} />
+    <DetailBackdrop key={back} chapter={back} />
     <header className="detail-header">
       <a className="detail-brand" href="#/home">{site.name}<span aria-hidden="true">✧</span></a>
       <a className="text-link" href={`#/${back}`}>Back to {section.label}</a>
